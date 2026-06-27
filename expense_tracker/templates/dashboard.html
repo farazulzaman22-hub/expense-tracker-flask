@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — ExpenseTrack{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-subtitle">Your spending overview at a glance</p>
+    </div>
+    <a href="{{ url_for('export_csv') }}" class="btn btn-outline">⬇ Export CSV</a>
+</div>
+
+<!-- Stats Cards -->
+<div class="stats-grid">
+    <div class="stat-card stat-primary">
+        <div class="stat-label">This Month</div>
+        <div class="stat-value">PKR {{ "%.0f"|format(total_this_month) }}</div>
+        <div class="stat-sub">{{ expense_count }} transactions</div>
+    </div>
+    <div class="stat-card stat-secondary">
+        <div class="stat-label">All Time Total</div>
+        <div class="stat-value">PKR {{ "%.0f"|format(total_all) }}</div>
+        <div class="stat-sub">lifetime spending</div>
+    </div>
+    <div class="stat-card stat-accent">
+        <div class="stat-label">Top Category</div>
+        <div class="stat-value">
+            {% if chart_labels %}{{ chart_labels[chart_amounts.index(chart_amounts|max)] }}{% else %}—{% endif %}
+        </div>
+        <div class="stat-sub">highest spending area</div>
+    </div>
+</div>
+
+{% if chart_labels %}
+<!-- Charts Row -->
+<div class="charts-grid">
+    <!-- Category Breakdown — Doughnut Chart -->
+    <div class="card chart-card">
+        <h3 class="chart-title">Spending by Category</h3>
+        <div class="chart-wrapper">
+            <canvas id="categoryChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Monthly Trend — Bar Chart -->
+    <div class="card chart-card">
+        <h3 class="chart-title">Monthly Trend</h3>
+        <div class="chart-wrapper">
+            <canvas id="monthlyChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Category Breakdown Table -->
+<div class="card">
+    <h3 class="chart-title">Category Breakdown</h3>
+    <table class="expense-table">
+        <thead>
+            <tr>
+                <th>Category</th>
+                <th class="text-right">Total Spent</th>
+                <th class="text-right">% of Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% set grand_total = chart_amounts|sum %}
+            {% for i in range(chart_labels|length) %}
+            <tr>
+                <td><span class="category-badge cat-{{ chart_labels[i] | lower | replace(' ', '-') }}">{{ chart_labels[i] }}</span></td>
+                <td class="text-right">PKR {{ "%.2f"|format(chart_amounts[i]) }}</td>
+                <td class="text-right">
+                    {% if grand_total > 0 %}
+                        {{ "%.1f"|format(chart_amounts[i] / grand_total * 100) }}%
+                    {% else %}0%{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+// ── Category Doughnut Chart ──────────────────────────────────────────────────
+const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+new Chart(categoryCtx, {
+    type: 'doughnut',
+    data: {
+        labels: {{ chart_labels | tojson }},
+        datasets: [{
+            data: {{ chart_amounts | tojson }},
+            backgroundColor: [
+                '#2D6A4F','#40916C','#52B788','#74C69D',
+                '#95D5B2','#B7E4C7','#D8F3DC','#1B4332'
+            ],
+            borderWidth: 2,
+            borderColor: '#fff'
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: { position: 'bottom', labels: { padding: 16, font: { size: 13 } } },
+            tooltip: {
+                callbacks: {
+                    label: ctx => ` PKR ${ctx.parsed.toLocaleString('en-PK', {minimumFractionDigits:2})}`
+                }
+            }
+        }
+    }
+});
+
+// ── Monthly Bar Chart ────────────────────────────────────────────────────────
+const monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
+new Chart(monthlyCtx, {
+    type: 'bar',
+    data: {
+        labels: {{ monthly_labels | tojson }},
+        datasets: [{
+            label: 'Total Spent (PKR)',
+            data: {{ monthly_amounts | tojson }},
+            backgroundColor: '#40916C',
+            borderRadius: 6,
+            borderSkipped: false,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                callbacks: {
+                    label: ctx => ` PKR ${ctx.parsed.y.toLocaleString('en-PK', {minimumFractionDigits:2})}`
+                }
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                grid: { color: 'rgba(0,0,0,0.05)' },
+                ticks: { callback: val => 'PKR ' + val.toLocaleString() }
+            },
+            x: { grid: { display: false } }
+        }
+    }
+});
+</script>
+
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">📊</div>
+    <h3>No data yet</h3>
+    <p>Add some expenses to see your dashboard charts!</p>
+    <a href="{{ url_for('add_expense') }}" class="btn btn-primary">+ Add Expense</a>
+</div>
+{% endif %}
+{% endblock %}

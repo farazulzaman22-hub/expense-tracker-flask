@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}All Expenses — ExpenseTrack{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">All Expenses</h1>
+        <p class="page-subtitle">Track, filter, and manage your spending</p>
+    </div>
+    <a href="{{ url_for('export_csv') }}" class="btn btn-outline">
+        ⬇ Export CSV
+    </a>
+</div>
+
+<!-- Filter Form -->
+<div class="card filter-card">
+    <h3 class="filter-title">🔍 Filter Expenses</h3>
+    <form method="GET" action="{{ url_for('index') }}" class="filter-form">
+        <div class="filter-row">
+            <div class="form-group">
+                <label>Category</label>
+                <select name="category" class="form-control">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>From Date</label>
+                <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+            </div>
+            <div class="form-group">
+                <label>To Date</label>
+                <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary">Apply</button>
+                <a href="{{ url_for('index') }}" class="btn btn-ghost">Clear</a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Summary Bar -->
+<div class="summary-bar">
+    <span class="summary-count">{{ expenses|length }} expense{{ 's' if expenses|length != 1 else '' }}</span>
+    <span class="summary-total">Total: <strong>PKR {{ "%.2f"|format(total) }}</strong></span>
+</div>
+
+<!-- Expenses Table -->
+{% if expenses %}
+<div class="card table-card">
+    <table class="expense-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Note</th>
+                <th class="text-right">Amount</th>
+                <th class="text-center">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for expense in expenses %}
+            <tr class="expense-row">
+                <td class="date-cell">{{ expense.date.strftime('%d %b %Y') }}</td>
+                <td><span class="category-badge cat-{{ expense.category | lower | replace(' ', '-') }}">{{ expense.category }}</span></td>
+                <td class="note-cell">{{ expense.note or '—' }}</td>
+                <td class="amount-cell text-right">PKR {{ "%.2f"|format(expense.amount) }}</td>
+                <td class="text-center">
+                    <form method="POST" action="{{ url_for('delete_expense', expense_id=expense.id) }}"
+                          onsubmit="return confirm('Delete this expense?')">
+                        <button type="submit" class="btn-delete">🗑</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr class="total-row">
+                <td colspan="3"><strong>Total</strong></td>
+                <td class="text-right"><strong>PKR {{ "%.2f"|format(total) }}</strong></td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">📭</div>
+    <h3>No expenses found</h3>
+    <p>{% if selected_category or date_from or date_to %}Try clearing your filters.{% else %}Add your first expense to get started!{% endif %}</p>
+    <a href="{{ url_for('add_expense') }}" class="btn btn-primary">+ Add Expense</a>
+</div>
+{% endif %}
+{% endblock %}
